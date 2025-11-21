@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>محلل مصفوفة التعارض</title>
+
+    <!-- 
+      تعليمات التشغيل:
+      1. احفظ هذا الكود كملف باسم "index.html".
+      2. افتح الملف في أي متصفح حديث (مثل كروم أو فايرفوكس).
+      3. يتطلب الاتصال بالإنترنت لسحب مكتبة (SheetJS) وخط (Tajawal).
+    -->
+
+    <!-- جلب مكتبة SheetJS (xlsx) لقراءة ملفات الإكسل -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <!-- جلب خط عربي لتحسين الواجهة -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* --- الإعدادات العامة --- */
+        :root {
+            --color-primary: #005a9c;
+            --color-secondary: #007bff;
+            --color-danger: #d9534f;
+            --color-success: #5cb85c;
+            --color-bg: #f4f7f6;
+            --color-card-bg: #ffffff;
+            --color-text: #333;
+            --color-border: #ddd;
+            --border-radius: 8px;
+            --shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: var(--color-bg);
+            color: var(--color-text);
+            margin: 0;
+            padding: 1rem;
+            line-height: 1.6;
+            text-align: right; /* لضمان التوافق الكامل مع RTL */
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 2rem auto;
+            padding: 1.5rem;
+            background-color: var(--color-card-bg);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+        }
+
+        header {
+            text-align: center;
+            border-bottom: 2px solid var(--color-primary);
+            padding-bottom: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        header h1 {
+            color: var(--color-primary);
+            margin: 0;
+        }
+
+        /* --- الأقسام والبطاقات --- */
+        .card {
+            background-color: var(--color-card-bg);
+            border: 1px solid var(--color-border);
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: var(--shadow);
+        }
+
+        .card h2 {
+            margin-top: 0;
+            color: var(--color-primary);
+            border-bottom: 1px solid var(--color-border);
+            padding-bottom: 0.5rem;
+        }
+
+        /* --- عناصر الإدخال والأزرار --- */
+        .input-group {
+            margin-bottom: 1rem;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+        }
+
+        input[type="file"],
+        select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid var(--color-border);
+            border-radius: 4px;
+            box-sizing: border-box; /* لضمان الحجم الصحيح */
+        }
+
+        .button-group {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: 'Tajawal', sans-serif;
+            font-weight: 700;
+            font-size: 1rem;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            background-color: var(--color-secondary);
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #0069d9;
+        }
+
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background-color: #5a6268;
+        }
+
+        /* --- قسم اختيار المواد المتعدد --- */
+        #multi-select-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 0.75rem;
+            border: 1px solid var(--color-border);
+            padding: 1rem;
+            border-radius: 4px;
+            max-height: 250px;
+            overflow-y: auto;
+            background-color: #fdfdfd;
+        }
+
+        #multi-select-container label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.25rem;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        #multi-select-container label:hover {
+            background-color: #f0f0f0;
+        }
+
+        /* --- قسم النتائج --- */
+        #results-section {
+            padding-top: 1rem;
+        }
+
+        #single-result h3,
+        #multi-result h3 {
+            color: var(--color-primary);
+        }
+
+        #single-result h4,
+        #multi-result h4 {
+            margin-bottom: 0.5rem;
+        }
+
+        #single-result ul,
+        #multi-result ul {
+            list-style-type: none;
+            padding-right: 0;
+            margin-top: 0.5rem;
+            border-right: 3px solid var(--color-border);
+            padding-right: 1rem;
+        }
+
+        #single-result li,
+        #multi-result li {
+            padding: 0.25rem 0;
+            font-size: 1.1rem;
+        }
+
+        /* تمييز التعارض */
+        .conflict-yes {
+            color: var(--color-danger);
+            font-weight: 700;
+        }
+
+        .conflict-no {
+            color: var(--color-success);
+            font-weight: 500;
+        }
+        
+        .result-pair {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.5rem;
+            border-radius: 4px;
+            margin-bottom: 0.25rem;
+        }
+        .result-pair.conflict-yes {
+            background-color: #fde8e8;
+            color: var(--color-danger);
+        }
+
+        /* --- رسائل الخطأ والحالة --- */
+        #error-log {
+            padding: 1rem;
+            border-radius: var(--border-radius);
+            margin-top: 1rem;
+            text-align: center;
+            font-weight: 700;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        /* --- أدوات مساعدة --- */
+        .hidden {
+            display: none;
+        }
+
+        /* --- التجاوب (Responsive) --- */
+        @media (max-width: 600px) {
+            body {
+                padding: 0.5rem;
+            }
+            .container {
+                padding: 1rem;
+                margin: 0.5rem auto;
+            }
+            .button-group {
+                flex-direction: column;
+            }
+            #multi-select-container {
+                grid-template-columns: 1fr; /* عمود واحد في الشاشات الصغيرة */
+            }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>[Matrix Conflict Analyzer] - محلل مصفوفة التعارض</h1>
+            <p>أداة لتحليل التعارضات بين المواد الدراسية من ملف إكسل</p>
+        </header>
+
+        <main>
+            <!-- === الخطوة 1: رفع الملف === -->
+            <div class="card" id="upload-section">
+                <h2>الخطوة 1: تحميل البيانات</h2>
+                <div class="input-group">
+                    <label for="file-input">اختر ملف إكسل (.xlsx) يحتوي على مصفوفة التعارض:</label>
+                    <input type="file" id="file-input" accept=".xlsx, .xls">
+                </div>
+                <div class="button-group">
+                    <button id="load-example-btn" class="btn-secondary">تحميل بيانات تجريبية</button>
+                </div>
+                <div id="error-log" class="hidden"></div>
+            </div>
+
+            <!-- === الخطوة 2: أدوات التحليل (مخفية افتراضيًا) === -->
+            <div class="card hidden" id="controls-section">
+                <h2>الخطوة 2: تحليل التعارضات</h2>
+                
+                <!-- التحليل الفردي -->
+                <div class="input-group">
+                    <label for="single-select"><strong>التحليل الفردي:</strong> اختر مادة واحدة لعرض تعارضاتها:</label>
+                    <select id="single-select">
+                        <option value="">-- اختر مادة --</option>
+                    </select>
+                </div>
+
+                <!-- التحليل المتعدد -->
+                <div class="input-group">
+                    <label><strong>التحليل الجماعي:</strong> اختر مادتين أو أكثر للبحث عن تعارضات بينها:</label>
+                    <div id="multi-select-container">
+                        <!-- سيتم ملء هذا القسم بالـ JavaScript -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- === الخطوة 3: عرض النتائج (مخفية افتراضيًا) === -->
+            <div class="card hidden" id="results-section">
+                <h2>الخطوة 3: النتائج</h2>
+                
+                <!-- نتائج التحليل الفردي -->
+                <div id="single-result" class="result-area">
+                    <!-- النتائج تظهر هنا -->
+                </div>
+
+                <!-- نتائج التحليل المتعدد -->
+                <div id="multi-result" class="result-area" style="margin-top: 2rem;">
+                    <!-- النتائج تظهر هنا -->
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        // المتغيرات العامة لتخزين بيانات المصفوفة
+        let conflictMatrix = {};
+        let subjectList = [];
+
+        // جلب عناصر الواجهة
+        const fileInput = document.getElementById('file-input');
+        const loadExampleBtn = document.getElementById('load-example-btn');
+        const errorLog = document.getElementById('error-log');
+        
+        const controlsSection = document.getElementById('controls-section');
+        const resultsSection = document.getElementById('results-section');
+        
+        const singleSelect = document.getElementById('single-select');
+        const multiSelectContainer = document.getElementById('multi-select-container');
+        
+        const singleResult = document.getElementById('single-result');
+        const multiResult = document.getElementById('multi-result');
+
+        // --- 1. ربط الأحداث ---
+
+        // عند اختيار ملف
+        fileInput.addEventListener('change', handleFile);
+
+        // عند الضغط على زر البيانات التجريبية
+        loadExampleBtn.addEventListener('click', loadExampleData);
+
+        // عند تغيير الاختيار الفردي
+        singleSelect.addEventListener('change', analyzeSingleSubject);
+
+        // عند تغيير الاختيار المتعدد (باستخدام تفويض الأحداث)
+        multiSelectContainer.addEventListener('change', analyzeMultiSubject);
+
+
+        // --- 2. تحميل ومعالجة الملف ---
+
+        /**
+         * معالجة الملف المرفوع
+         */
+        function handleFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const sheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+                    
+                    // تحويل الجدول إلى مصفوفة (JSON) مع تحديد أن الصف الأول هو الهيدر
+                    // نستخدم header: 1 للحصول على مصفوفة من المصفوفات
+                    const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+                    processData(json);
+
+                } catch (err) {
+                    console.error(err);
+                    showError("حدث خطأ أثناء قراءة الملف. تأكد أن الملف غير تالف.");
+                }
+            };
+            reader.onerror = function() {
+                showError("فشل في قراءة الملف.");
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        /**
+         * تحميل بيانات تجريبية
+         */
+        function loadExampleData() {
+            showError("تم تحميل بيانات تجريبية.", "success");
+            const exampleJson = [
+                ["المادة", "رياضيات", "فيزياء", "كيمياء", "أحياء", "حاسب آلي"],
+                ["رياضيات", "لا", "نعم", "لا", "لا", "نعم"],
+                ["فيزياء", "نعم", "لا", "نعم", "لا", "لا"],
+                ["كيمياء", "لا", "نعم", "لا", "نعم", "لا"],
+                ["أحياء", "لا", "لا", "نعم", "لا", "لا"],
+                ["حاسب آلي", "نعم", "لا", "لا", "لا", "لا"]
+            ];
+            processData(exampleJson);
+            fileInput.value = ''; // إفراغ حقل الملف
+        }
+
+        /**
+         * دالة موحدة لتوحيد قيم "نعم" و "لا"
+         * ترجع: true (تعارض), false (لا تعارض), null (قيمة خاطئة)
+         */
+        function normalizeConflictValue(val) {
+            if (typeof val !== 'string') {
+                val = String(val);
+            }
+            const v = val.trim().toLowerCase();
+            
+            const yesValues = ["نعم", "ن", "yes", "y", "true", "1"];
+            const noValues = ["لا", "ل", "no", "n", "false", "0"];
+
+            if (yesValues.includes(v)) return true;
+            if (noValues.includes(v)) return false;
+            
+            // تجاهل القيم الفارغة كـ "لا تعارض"
+            if (v === "") return false;
+
+            return null; // قيمة غير معروفة
+        }
+
+        /**
+         * المعالج الرئيسي للبيانات (من ملف أو مثال)
+         */
+        function processData(json) {
+            // إعادة تعيين المتغيرات العامة
+            conflictMatrix = {};
+            subjectList = [];
+            resetUI();
+
+            try {
+                // التحقق 1: البيانات موجودة
+                if (!json || json.length < 2) {
+                    throw new Error("الملف فارغ أو يحتوي على صف واحد فقط.");
+                }
+
+                // استخراج الرؤوس (الصفوف والأعمدة)
+                // نتجاهل الخلية الأولى (json[0][0])
+                const headers = json[0].slice(1).map(h => String(h).trim());
+                const rowNames = json.slice(1).map(row => String(row[0]).trim());
+
+                // التحقق 2: تطابق الرؤوس
+                if (headers.length !== rowNames.length) {
+                    throw new Error(`عدد الأعمدة (${headers.length}) لا يساوي عدد الصفوف (${rowNames.length}).`);
+                }
+
+                let mismatch = false;
+                for (let i = 0; i < headers.length; i++) {
+                    if (headers[i] !== rowNames[i]) {
+                        mismatch = true;
+                        break;
+                    }
+                }
+                if (mismatch) {
+                    console.warn("Headers:", headers);
+                    console.warn("Row Names:", rowNames);
+                    throw new Error("أسماء المواد في رؤوس الأعمدة لا تتطابق تمامًا مع أسماء المواد في رؤوس الصفوف.");
+                }
+
+                subjectList = headers;
+
+                // بناء مصفوفة التعارض (كائن متداخل)
+                for (let i = 1; i < json.length; i++) { // البدء من الصف الثاني (بيانات)
+                    const rowName = String(json[i][0]).trim();
+                    conflictMatrix[rowName] = {};
+
+                    for (let j = 1; j < json[i].length; j++) { // البدء من العمود الثاني (بيانات)
+                        const colName = String(json[0][j]).trim();
+                        const value = json[i][j];
+                        
+                        const normalizedValue = normalizeConflictValue(value);
+
+                        // التحقق 3: قيم الخلايا
+                        if (normalizedValue === null) {
+                            throw new Error(`قيمة غير صالحة ('${value}') في الخلية [${rowName} , ${colName}]. استخدم "نعم" أو "لا".`);
+                        }
+                        
+                        conflictMatrix[rowName][colName] = normalizedValue;
+                    }
+                }
+
+                // نجاح المعالجة
+                // console.log("Matrix built:", conflictMatrix);
+                // console.log("Subjects:", subjectList);
+                populateControls();
+                showError("تم تحميل البيانات بنجاح. جاهز للتحليل.", "success");
+
+            } catch (err) {
+                showError(err.message || "خطأ غير معروف في معالجة البيانات.");
+                controlsSection.classList.add('hidden');
+                resultsSection.classList.add('hidden');
+            }
+        }
+
+        // --- 3. تحديث واجهة المستخدم (UI) ---
+
+        /**
+         * ملء قوائم الاختيار بعد معالجة الملف
+         */
+        function populateControls() {
+            // إفراغ القوائم القديمة
+            singleSelect.innerHTML = '<option value="">-- اختر مادة --</option>';
+            multiSelectContainer.innerHTML = '';
+
+            subjectList.forEach(subject => {
+                // ملء القائمة المنسدلة
+                const option = document.createElement('option');
+                option.value = subject;
+                option.textContent = subject;
+                singleSelect.appendChild(option);
+
+                // ملء قائمة الاختيار المتعدد
+                const label = document.createElement('label');
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.name = 'subject';
+                checkbox.value = subject;
+                
+                label.appendChild(checkbox);
+                label.appendChild(document.createTextNode(` ${subject}`));
+                multiSelectContainer.appendChild(label);
+            });
+
+            // إظهار أقسام التحكم والنتائج
+            controlsSection.classList.remove('hidden');
+            resultsSection.classList.remove('hidden');
+        }
+
+        /**
+         * عرض رسائل الخطأ أو النجاح
+         */
+        function showError(message, type = "error") {
+            errorLog.textContent = message;
+            errorLog.className = type; // 'error' or 'success'
+            errorLog.classList.remove('hidden');
+        }
+
+        /**
+         * إعادة تعيين الواجهة (عند تحميل ملف جديد)
+         */
+        function resetUI() {
+            singleResult.innerHTML = '';
+            multiResult.innerHTML = '';
+            singleSelect.innerHTML = '<option value="">-- اختر مادة --</option>';
+            multiSelectContainer.innerHTML = '';
+            // لا نخفي الأقسام هنا، بل في processData إذا فشل
+        }
+
+        // --- 4. منطق التحليل ---
+
+        /**
+         * تحليل مادة واحدة مختارة
+         */
+        function analyzeSingleSubject() {
+            const selectedSubject = singleSelect.value;
+            singleResult.innerHTML = ''; // إفراغ النتائج السابقة
+
+            if (!selectedSubject) return;
+
+            const conflicts = { yes: [], no: [] };
+            const subjectData = conflictMatrix[selectedSubject];
+
+            for (const targetSubject in subjectData) {
+                // لا نقارن المادة بنفسها
+                if (targetSubject === selectedSubject) continue;
+
+                if (subjectData[targetSubject] === true) {
+                    conflicts.yes.push(targetSubject);
+                } else {
+                    conflicts.no.push(targetSubject);
+                }
+            }
+
+            // عرض النتائج
+            let html = `<h3>نتائج المادة: <span style="color: var(--color-primary);">${selectedSubject}</span></h3>`;
+            
+            // قائمة التعارضات
+            html += `<h4><span class="conflict-yes">مواد متعارضة (نعم)</span> (${conflicts.yes.length}):</h4>`;
+            if (conflicts.yes.length > 0) {
+                html += '<ul>';
+                conflicts.yes.forEach(sub => {
+                    html += `<li class="conflict-yes">${sub}</li>`;
+                });
+                html += '</ul>';
+            } else {
+                html += '<p>لا توجد مواد متعارضة.</p>';
+            }
+
+            // قائمة غير المتعارضة
+            html += `<h4 style="margin-top: 1rem;"><span class="conflict-no">مواد غير متعارضة (لا)</span> (${conflicts.no.length}):</h4>`;
+             if (conflicts.no.length > 0) {
+                html += '<ul>';
+                conflicts.no.forEach(sub => {
+                    html += `<li class="conflict-no">${sub}</li>`;
+                });
+                html += '</ul>';
+            } else {
+                html += '<p>لا توجد مواد غير متعارضة.</p>';
+            }
+
+            singleResult.innerHTML = html;
+        }
+
+        /**
+         * تحليل مجموعة مواد مختارة (متعدد)
+         */
+        function analyzeMultiSubject() {
+            const selectedInputs = multiSelectContainer.querySelectorAll('input[type="checkbox"]:checked');
+            const selectedSubjects = Array.from(selectedInputs).map(cb => cb.value);
+
+            multiResult.innerHTML = ''; // إفراغ النتائج السابقة
+
+            if (selectedSubjects.length < 2) {
+                multiResult.innerHTML = '<p>الرجاء اختيار مادتين على الأقل للمقارنة.</p>';
+                return;
+            }
+
+            const foundConflicts = [];
+            
+            // حلقة مزدوجة للتحقق من الأزواج (مرة واحدة فقط)
+            for (let i = 0; i < selectedSubjects.length; i++) {
+                for (let j = i + 1; j < selectedSubjects.length; j++) {
+                    const sub1 = selectedSubjects[i];
+                    const sub2 = selectedSubjects[j];
+
+                    // التحقق من التعارض (sub1 -> sub2)
+                    // نفترض أن المصفوفة متماثلة (التعارض بين أ و ب هو نفسه بين ب و أ)
+                    if (conflictMatrix[sub1][sub2] === true) {
+                        foundConflicts.push({ s1: sub1, s2: sub2 });
+                    }
+                }
+            }
+
+            // عرض النتائج
+            let html = `<h3>نتائج المجموعة المختارة (${selectedSubjects.length} مواد):</h3>`;
+            if (foundConflicts.length > 0) {
+                html += `<h4><span class="conflict-yes">يوجد تعارض!</span> (${foundConflicts.length}) بين الأزواج التالية:</h4>`;
+                html += '<ul>';
+                foundConflicts.forEach(pair => {
+                    html += `<li class="result-pair conflict-yes">
+                                <span><strong>${pair.s1}</strong> ↔ <strong>${pair.s2}</strong></span>
+                                <span>(تعارض)</span>
+                             </li>`;
+                });
+                html += '</ul>';
+            } else {
+                html += `<h4><span class="conflict-no">تهانينا! لا يوجد أي تعارض</span> بين المواد المختارة.</h4>`;
+            }
+
+            multiResult.innerHTML = html;
+        }
+
+    </script>
+
+</body>
+</html>
